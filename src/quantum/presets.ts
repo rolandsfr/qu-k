@@ -27,6 +27,42 @@ export function presetState(id: PresetId): QuantumState {
   return QuantumState.fromAmplitudes(PRESETS[id].amplitudes);
 }
 
+/**
+ * Bell states that entangled pairs spawn in. Qubit 0 is the alien in the upper lane,
+ * qubit 1 its partner in the lane below; amplitude index = q0 + 2·q1, so the
+ * amplitudes are listed for |q0 q1⟩ = |00⟩, |10⟩, |01⟩, |11⟩.
+ */
+export type BellId = 'phiPlus' | 'phiMinus' | 'psiPlus' | 'psiMinus';
+
+export interface BellPreset {
+  readonly id: BellId;
+  readonly ket: string;
+  readonly amplitudes: readonly [Complex, Complex, Complex, Complex];
+}
+
+export const BELLS: Readonly<Record<BellId, BellPreset>> = {
+  // (|00⟩ + |11⟩)/√2: both halves always read the same.
+  phiPlus: { id: 'phiPlus', ket: '|Φ⁺⟩', amplitudes: [complex(R), complex(0), complex(0), complex(R)] },
+  phiMinus: { id: 'phiMinus', ket: '|Φ⁻⟩', amplitudes: [complex(R), complex(0), complex(0), complex(-R)] },
+  // (|01⟩ + |10⟩)/√2: the halves always read opposite.
+  psiPlus: { id: 'psiPlus', ket: '|Ψ⁺⟩', amplitudes: [complex(0), complex(R), complex(R), complex(0)] },
+  psiMinus: { id: 'psiMinus', ket: '|Ψ⁻⟩', amplitudes: [complex(0), complex(-R), complex(R), complex(0)] },
+};
+
+export function bellState(id: BellId): QuantumState {
+  return QuantumState.fromAmplitudes(BELLS[id].amplitudes);
+}
+
+/** What an alien spawns as: a lone qubit, or one half of an entangled pair. */
+export type SpawnId = PresetId | BellId;
+
+export const isBell = (id: SpawnId): id is BellId => id in BELLS;
+
+export const spawnKet = (id: SpawnId): string => (isBell(id) ? BELLS[id].ket : PRESETS[id].ket);
+
+/** Bloch vector of one alien as it spawns; half of a Bell pair has none of its own (length 0). */
+export const spawnBloch = (id: SpawnId): BlochVector => (isBell(id) ? { x: 0, y: 0, z: 0 } : presetState(id).bloch(0));
+
 const PRESET_BLOCH = Object.values(PRESETS).map((preset) => ({
   ket: preset.ket,
   bloch: presetState(preset.id).bloch(0),

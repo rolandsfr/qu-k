@@ -5,8 +5,13 @@ export const debugEnabled = (params: URLSearchParams): boolean => params.has('de
 
 const SPEEDS = [1, 2, 4];
 
+const gateText = (gate: string | null, lane: number): string =>
+  gate === null ? '·' : gate === 'CX' ? `CX→L${lane + 2}` : gate;
+
 const solutionText = (showcase: Showcase): string =>
-  showcase.solution.map((circuit, lane) => `L${lane + 1}: ${circuit.join(' ') || '—'}`).join(' · ');
+  showcase.solution
+    .map((circuit, lane) => `L${lane + 1}: ${circuit.map((gate) => gateText(gate, lane)).join(' ') || '—'}`)
+    .join(' · ');
 
 /** A plain HTML overlay on top of the canvas listing the showcase waves for a presentation. */
 export class DebugPanel {

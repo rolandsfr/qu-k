@@ -21,6 +21,8 @@ export const COLORS = {
   good: 0x3ddc84,
   warn: 0xffc145,
   danger: 0xff4d6d,
+  /** Tether between entangled aliens, and the CX trap. */
+  entangle: 0xff7ce0,
 } as const;
 
 export const GATE_COLORS: Readonly<Record<GateId, number>> = {
@@ -29,6 +31,7 @@ export const GATE_COLORS: Readonly<Record<GateId, number>> = {
   Z: 0x9d7bff,
   S: 0x4cc9f0,
   T: 0x2ee6b0,
+  CX: COLORS.entangle,
 };
 
 /** One colour per Bloch-sphere axis direction; enemies blend them by where their state points. */

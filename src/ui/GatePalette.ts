@@ -1,4 +1,5 @@
 import type Phaser from 'phaser';
+import type { CnotDirection } from '../game/board.ts';
 import { GATE_ORDER, type GateId } from '../game/gates.ts';
 import type { Run } from '../game/run.ts';
 import { GATE_PITCH, GATE_SIZE, PALETTE_LEFT, PALETTE_Y } from './layout.ts';
@@ -13,6 +14,9 @@ interface GateButton {
 /** Gate inventory along the bottom; gates not unlocked yet are shown disabled. */
 export class GatePalette {
   private readonly buttons = new Map<GateId, GateButton>();
+  /** On the CX button: which way the target goes from the clicked lane, and the key that flips it. */
+  private readonly cnotArrow: Phaser.GameObjects.Text;
+  private readonly cnotKey: Phaser.GameObjects.Text;
 
   constructor(scene: Phaser.Scene, onSelect: (gate: GateId) => void) {
     GATE_ORDER.forEach((gate, i) => {
@@ -25,10 +29,18 @@ export class GatePalette {
       const count = scene.add.text(x, PALETTE_Y + 24, '', textStyle(12, COLORS.textDim)).setOrigin(0.5);
       this.buttons.set(gate, { frame, letter, count });
     });
+
+    const cx = PALETTE_LEFT + GATE_SIZE / 2 + GATE_ORDER.indexOf('CX') * GATE_PITCH;
+    this.cnotArrow = scene.add.text(cx + GATE_SIZE / 2 - 6, PALETTE_Y - GATE_SIZE / 2 + 4, '', textStyle(16, COLORS.text, { fontStyle: 'bold' })).setOrigin(1, 0);
+    this.cnotKey = scene.add.text(cx - GATE_SIZE / 2 + 6, PALETTE_Y - GATE_SIZE / 2 + 5, 'R', textStyle(11, COLORS.textDim)).setOrigin(0, 0);
   }
 
-  refresh(run: Run, selected: GateId | null, editable: boolean): void {
+  refresh(run: Run, selected: GateId | null, editable: boolean, cnotDirection: CnotDirection): void {
     const stock = run.stock;
+    const cnotAvailable = stock.CX > 0;
+    this.cnotArrow.setText(cnotDirection === 'down' ? '↓' : '↑').setColor(css(GATE_COLORS.CX)).setVisible(cnotAvailable);
+    this.cnotArrow.setAlpha(editable ? 1 : 0.5);
+    this.cnotKey.setVisible(cnotAvailable).setAlpha(editable ? 1 : 0.5);
     for (const [gate, { frame, letter, count }] of this.buttons) {
       const color = GATE_COLORS[gate];
       if (stock[gate] === 0) {

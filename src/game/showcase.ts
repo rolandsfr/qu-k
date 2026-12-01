@@ -1,5 +1,6 @@
 import type { PresetId } from '../quantum/presets.ts';
-import type { GateId } from './gates.ts';
+import { NO_GATES, type GateId } from './gates.ts';
+import type { PairPlan } from './waves.ts';
 
 /** A hand-made wave that demonstrates one idea from the proposal, loaded from the debug panel. */
 export interface Showcase {
@@ -9,13 +10,19 @@ export interface Showcase {
   readonly concept: string;
   /** `lanes[l]` lists that lane's enemies in spawn order. */
   readonly lanes: readonly (readonly PresetId[])[];
+  /** Entangled pairs, sent after the lone aliens of their two lanes. */
+  readonly pairs?: readonly PairPlan[];
   readonly stock: Readonly<Record<GateId, number>>;
-  /** A circuit per lane that clears the wave with `stock`, shown to the presenter. */
-  readonly solution: readonly (readonly GateId[])[];
+  /**
+   * A circuit per lane that clears the wave with `stock`, shown to the presenter. Cell k
+   * holds the lane's k-th entry; a CX also fills that cell of the lane below, which
+   * lists null there.
+   */
+  readonly solution: readonly (readonly (GateId | null)[])[];
 }
 
 const repeat = (preset: PresetId, count: number): PresetId[] => Array<PresetId>(count).fill(preset);
-const stock = (gates: Partial<Record<GateId, number>>): Record<GateId, number> => ({ X: 0, H: 0, Z: 0, S: 0, T: 0, ...gates });
+const stock = (gates: Partial<Record<GateId, number>>): Record<GateId, number> => ({ ...NO_GATES, ...gates });
 
 export const SHOWCASES: readonly Showcase[] = [
   {
@@ -73,5 +80,39 @@ export const SHOWCASES: readonly Showcase[] = [
     lanes: [repeat('one', 3), repeat('plus', 3), repeat('minus', 3), repeat('minusI', 3)],
     stock: stock({ X: 2, H: 3, Z: 1, S: 1 }),
     solution: [['X'], ['H'], ['H', 'X'], ['S', 'H']],
+  },
+  {
+    id: 'entangled',
+    title: 'Entangled pair',
+    concept:
+      'Each half of |Φ⁺⟩ alone is a 50/50 coin (ρ), and the two always agree: both die or both leak. ' +
+      'No single-lane gate helps. CX then H on the control lane splits the pair into |00⟩.',
+    lanes: [],
+    pairs: [{ lane: 0, bell: 'phiPlus', count: 4 }],
+    stock: stock({ X: 1, H: 1, CX: 1 }),
+    solution: [['CX', 'H'], [null]],
+  },
+  {
+    id: 'bell',
+    title: 'Bell states',
+    concept:
+      'After a CX, |Ψ⁺⟩ becomes |+⟩|1⟩ and |Φ⁻⟩ becomes |−⟩|0⟩: same trick, different single-lane fixes afterwards.',
+    lanes: [],
+    pairs: [
+      { lane: 0, bell: 'psiPlus', count: 3 },
+      { lane: 2, bell: 'phiMinus', count: 3 },
+    ],
+    stock: stock({ X: 2, H: 2, CX: 2 }),
+    solution: [['CX', 'H'], [null, 'X'], ['CX', 'H', 'X'], [null]],
+  },
+  {
+    id: 'make',
+    title: 'CNOT makes entanglement',
+    concept:
+      'Lone |+⟩ and |0⟩ aliens walk side by side. A CX across them turns them into an entangled |Φ⁺⟩ pair (watch the ρ and the tether); ' +
+      'a second CX undoes it. Solution without CX: just H on lane 1.',
+    lanes: [repeat('plus', 4), repeat('zero', 4)],
+    stock: stock({ H: 1, CX: 2 }),
+    solution: [['H'], []],
   },
 ];

@@ -61,6 +61,23 @@ export class QuantumState {
     return new QuantumState(this.numQubits, this.re.slice(), this.im.slice());
   }
 
+  /**
+   * Joint state of two independent registers. This register's qubits keep their
+   * numbers; `other`'s qubit k becomes qubit `this.numQubits + k`.
+   */
+  tensor(other: QuantumState): QuantumState {
+    const re = new Float64Array(this.dimension * other.dimension);
+    const im = new Float64Array(re.length);
+    for (let j = 0; j < other.dimension; j++) {
+      for (let i = 0; i < this.dimension; i++) {
+        const k = i + j * this.dimension;
+        re[k] = this.re[i] * other.re[j] - this.im[i] * other.im[j];
+        im[k] = this.re[i] * other.im[j] + this.im[i] * other.re[j];
+      }
+    }
+    return new QuantumState(this.numQubits + other.numQubits, re, im);
+  }
+
   /** Applies a single-qubit gate to `qubit` in place. */
   apply(gate: Matrix2, qubit: number): this {
     const bit = this.bitOf(qubit);

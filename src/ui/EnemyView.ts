@@ -4,7 +4,7 @@ import type { LiveEnemy } from '../game/waveSim.ts';
 import { ketLabel } from '../quantum/presets.ts';
 import { BASE_X, laneY, trackX } from './layout.ts';
 import { blochColor } from './stateColor.ts';
-import { COLORS, textStyle } from './theme.ts';
+import { COLORS, css, textStyle } from './theme.ts';
 
 const RADIUS = 20;
 const BAR_WIDTH = 40;
@@ -17,7 +17,7 @@ export class EnemyView extends Phaser.GameObjects.Container {
   private readonly odds: Phaser.GameObjects.Rectangle;
 
   constructor(scene: Phaser.Scene, enemy: LiveEnemy) {
-    super(scene, trackX(enemy.position), laneY(enemy.spec.lane));
+    super(scene, trackX(enemy.position), laneY(enemy.lane));
     this.enemy = enemy;
 
     const antennae = scene.add.graphics();
@@ -43,10 +43,10 @@ export class EnemyView extends Phaser.GameObjects.Container {
 
   /** Re-reads the quantum state after a gate or a measurement. */
   refresh(): void {
-    const bloch = this.enemy.state.bloch(0);
+    const bloch = this.enemy.bloch;
     this.shell.setFillStyle(blochColor(bloch));
-    this.ket.setText(ketLabel(bloch));
-    this.odds.setScale(this.enemy.state.probability(0, TARGET_OUTCOME), 1);
+    this.ket.setText(ketLabel(bloch)).setColor(css(this.enemy.entangled ? COLORS.entangle : COLORS.text));
+    this.odds.setScale(this.enemy.probability(TARGET_OUTCOME), 1);
   }
 
   /** Ripple when a trap's gate acts on this enemy. */

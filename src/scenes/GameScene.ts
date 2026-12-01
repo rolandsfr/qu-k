@@ -1,11 +1,13 @@
 import Phaser from 'phaser';
 import { CELLS_PER_LANE, START_HEALTH } from '../game/config.ts';
+import type { CnotDirection } from '../game/board.ts';
 import { forecastWave } from '../game/forecast.ts';
 import { GATE_ORDER, type GateId } from '../game/gates.ts';
 import { loadHighScore, submitHighScore } from '../game/highScore.ts';
 import { Run } from '../game/run.ts';
 import type { Showcase } from '../game/showcase.ts';
 import { WaveSim, type SimEvent } from '../game/waveSim.ts';
+import { incomingPerLane } from '../game/waves.ts';
 import { BoardView, preloadBoard } from '../ui/BoardView.ts';
 import { DebugPanel, debugEnabled } from '../ui/DebugPanel.ts';
 import { banner, drawBackdrop, floatText, preloadBackdrop } from '../ui/effects.ts';
@@ -46,9 +48,13 @@ export class GameScene extends Phaser.Scene {
   private run!: Run;
   private phase: Phase = 'build';
   private selected: GateId | null = null;
+  /** R flips whether new CX traps target the lane below or above the clicked one. */
+  private cnotDirection: CnotDirection = 'down';
   private sim: WaveSim | null = null;
   private debugPanel: DebugPanel | null = null;
   private readonly enemyViews = new Map<number, EnemyView>();
+  /** Lines joining entangled aliens, redrawn every frame of a wave. */
+  private tethers!: Phaser.GameObjects.Graphics;
   private bestScore = 0;
 
   private boardView!: BoardView;
@@ -71,6 +77,7 @@ export class GameScene extends Phaser.Scene {
     this.run = new Run(runSeed(params), debugStartWave(params));
     this.phase = 'build';
     this.selected = 'X';
+    this.cnotDirection = 'down';
     this.sim = null;
     this.enemyViews.clear();
     this.bestScore = loadHighScore();
@@ -80,6 +87,8 @@ export class GameScene extends Phaser.Scene {
     drawFrame(this, BOARD_LEFT, GATES_TOP, GATES_WIDTH, GATES_HEIGHT, 'GATES');
     drawFrame(this, PANEL_X, FRAME_TOP, PANEL_WIDTH, FRAME_BOTTOM - FRAME_TOP, 'FORECAST');
     this.boardView = new BoardView(this, this.run.board, (lane, cell, secondary) => this.onCell(lane, cell, secondary));
+    // Created before any alien, so the tethers run behind them.
+    this.tethers = this.add.graphics();
     this.palette = new GatePalette(this, (gate) => this.select(gate));
     this.hud = new Hud(this);
     this.preview = new WavePreview(this, () => this.startWave());
@@ -89,6 +98,7 @@ export class GameScene extends Phaser.Scene {
     keyboard?.on('keydown-SPACE', () => this.startWave());
     keyboard?.on('keydown-ENTER', () => this.startWave());
     keyboard?.on('keydown-ESC', () => this.select(null));
+    keyboard?.on('keydown-R', () => this.flipCnot());
     keyboard?.on('keydown', (event: KeyboardEvent) => {
       const gate = GATE_ORDER[Number(event.key) - 1];
       if (gate) this.select(gate);
@@ -117,7 +127,29 @@ export class GameScene extends Phaser.Scene {
     for (const view of this.enemyViews.values()) {
       if (view.enemy.status === 'walking') view.x = trackX(view.enemy.position);
     }
+    this.drawTethers();
     if (sim.finished) this.finishWave();
+  }
+
+  /** A pulsing line between every two live aliens whose states are entangled with each other. */
+  private drawTethers(): void {
+    const g = this.tethers.clear();
+    const pulse = 0.55 + 0.35 * Math.sin(this.time.now / 160);
+    for (const view of this.enemyViews.values()) {
+      const { enemy } = view;
+      if (!enemy.entangled) continue;
+      for (const partner of enemy.partners) {
+        const other = this.enemyViews.get(partner.id);
+        if (!other || partner.id < enemy.id || !partner.entangled) continue;
+        g.lineStyle(6, COLORS.entangle, 0.18 * pulse).lineBetween(view.x, view.y, other.x, other.y);
+        g.lineStyle(2, COLORS.entangle, pulse).lineBetween(view.x, view.y, other.x, other.y);
+      }
+    }
+  }
+
+  private flipCnot(): void {
+    this.cnotDirection = this.cnotDirection === 'down' ? 'up' : 'down';
+    this.refresh();
   }
 
   private select(gate: GateId | null): void {
@@ -135,8 +167,9 @@ export class GameScene extends Phaser.Scene {
       // Left-click picks the trap up so it can be placed elsewhere; right-click just removes it.
       if (!secondary) this.selected = existing;
     } else if (!secondary && this.selected !== null) {
-      if (!board.place(lane, cell, this.selected, this.run.stock)) {
-        floatText(this, trackX(cell), laneY(lane), `no ${this.selected} left`, COLORS.danger);
+      if (!board.place(lane, cell, this.selected, this.run.stock, this.cnotDirection)) {
+        const message = board.available(this.selected, this.run.stock) <= 0 ? `no ${this.selected} left` : 'target cell is taken';
+        floatText(this, trackX(cell), laneY(lane), message, COLORS.danger);
       }
     }
     this.refresh();
@@ -160,7 +193,7 @@ export class GameScene extends Phaser.Scene {
         const view = this.enemyViews.get(enemy.id);
         view?.refresh();
         view?.pulse(GATE_COLORS[event.gate]);
-        this.boardView.pulseTrap(enemy.spec.lane, event.cell);
+        this.boardView.pulseTrap(enemy.lane, event.cell);
         break;
       }
 
@@ -168,8 +201,8 @@ export class GameScene extends Phaser.Scene {
         const view = this.enemyViews.get(enemy.id);
         this.enemyViews.delete(enemy.id);
         view?.refresh();
-        this.boardView.measure(enemy.spec.lane, event.outcome, event.destroyed);
-        const y = laneY(enemy.spec.lane) - 36;
+        this.boardView.measure(enemy.lane, event.outcome, event.destroyed);
+        const y = laneY(enemy.lane) - 36;
         if (event.destroyed) {
           floatText(this, DETECTOR_X, y, `+${this.run.recordKill()}`, COLORS.good);
           view?.vanish();
@@ -190,6 +223,7 @@ export class GameScene extends Phaser.Scene {
   private finishWave(): void {
     this.phase = 'resolving';
     this.sim = null;
+    this.tethers.clear();
     this.time.delayedCall(600, () => {
       const cleared = this.run.wave;
       const bonus = this.run.completeWave();
@@ -204,6 +238,7 @@ export class GameScene extends Phaser.Scene {
   private endRun(): void {
     this.phase = 'resolving';
     this.sim = null;
+    this.tethers.clear();
     banner(this, BOARD_CENTER_X, BOARD_CENTER_Y, 'BASE OVERRUN', COLORS.danger);
     const result: GameOverData = { score: this.run.score, wave: this.run.wave, isRecord: this.run.score > this.bestScore };
     this.time.delayedCall(1400, () => this.scene.start(SceneKeys.GameOver, result));
@@ -214,9 +249,10 @@ export class GameScene extends Phaser.Scene {
     if (this.phase === 'resolving') return;
     for (const view of this.enemyViews.values()) view.destroy();
     this.enemyViews.clear();
+    this.tethers.clear();
     this.sim = null;
     this.phase = 'build';
-    this.run.setChallenge(showcase.lanes, showcase.stock);
+    this.run.setChallenge(showcase.lanes, showcase.stock, showcase.pairs);
     this.run.health = START_HEALTH;
     if (this.selected !== null && this.run.stock[this.selected] === 0) this.selected = null;
     this.refresh();
@@ -231,11 +267,9 @@ export class GameScene extends Phaser.Scene {
   private refresh(): void {
     const editable = this.phase === 'build';
     this.hud.refresh(this.run, this.bestScore);
-    const incoming = Array.from({ length: this.run.board.lanes }, (_, lane) =>
-      this.run.waveSpec.enemies.filter((enemy) => enemy.lane === lane).length,
-    );
+    const incoming = incomingPerLane(this.run.waveSpec, this.run.board.lanes);
     this.boardView.refresh(this.run.board, editable, incoming);
-    this.palette.refresh(this.run, this.selected, editable);
+    this.palette.refresh(this.run, this.selected, editable, this.cnotDirection);
     this.preview.refresh(this.run, forecastWave(this.run.waveSpec, this.run.board), editable);
   }
 }

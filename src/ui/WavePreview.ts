@@ -1,7 +1,7 @@
 import type Phaser from 'phaser';
 import type { WaveForecast } from '../game/forecast.ts';
 import type { Run } from '../game/run.ts';
-import { PRESETS, presetState } from '../quantum/presets.ts';
+import { isBell, spawnBloch, spawnKet } from '../quantum/presets.ts';
 import { Button } from './Button.ts';
 import { FRAME_TOP, HEIGHT, PANEL_WIDTH, PANEL_X } from './layout.ts';
 import { blochColor } from './stateColor.ts';
@@ -59,11 +59,12 @@ export class WavePreview {
         size: 17,
         rule: RULE_STRONG,
       });
-      for (const { preset, count, killChance } of lane.states) {
+      for (const { spawn, count, killChance } of lane.states) {
         rows.push({
-          left: `${PRESETS[preset].ket} × ${count}`,
+          // Pair halves are listed in both of their lanes, marked as entangled.
+          left: `${spawnKet(spawn)}${isBell(spawn) ? ' ⇅' : ''} × ${count}`,
           right: percent(killChance),
-          leftColor: blochColor(presetState(preset).bloch(0)),
+          leftColor: isBell(spawn) ? COLORS.entangle : blochColor(spawnBloch(spawn)),
           rightColor: chanceColor(killChance),
           size: 16,
           indent: true,

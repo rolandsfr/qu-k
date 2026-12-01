@@ -91,3 +91,15 @@ describe('entanglement', () => {
     expect(state.amplitude(0b10).re).toBeCloseTo(1);
   });
 });
+
+describe('tensor', () => {
+  it('joins two registers, numbering the second one’s qubits after the first', () => {
+    const joint = QuantumState.basis(1).apply(H, 0).tensor(QuantumState.basis(1).apply(X, 0));
+    expect(joint.numQubits).toBe(2);
+    expect(joint.probability(0, 0)).toBeCloseTo(0.5);
+    expect(joint.probability(1, 1)).toBeCloseTo(1);
+    // CNOT on |+⟩|0⟩ gives a Bell pair.
+    const pair = QuantumState.basis(1).apply(H, 0).tensor(QuantumState.basis(1)).applyCNOT(0, 1);
+    expect(ketLabel(pair.bloch(0))).toBe('ρ');
+  });
+});

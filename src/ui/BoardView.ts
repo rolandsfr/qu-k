@@ -30,6 +30,8 @@ export class BoardView {
   private readonly portals: Phaser.GameObjects.Image[] = [];
   private readonly incoming: Phaser.GameObjects.Text[] = [];
   private readonly detectors: DetectorView[] = [];
+  /** CX symbols (control dot, target ⊕ and the wire between), drawn over the tiles. */
+  private readonly cnots: Phaser.GameObjects.Graphics;
   private editable = true;
 
   constructor(scene: Phaser.Scene, board: Board, onCell: CellHandler) {
@@ -78,6 +80,7 @@ export class BoardView {
       }
       this.cells.push(row);
     }
+    this.cnots = scene.add.graphics();
   }
 
   /** `incoming[lane]` is the number of enemies the next wave sends down that lane. */
@@ -89,18 +92,36 @@ export class BoardView {
     this.incoming.forEach((label, lane) => {
       label.setText(incoming[lane] > 0 ? `${incoming[lane]} incoming` : '');
     });
+    this.cnots.clear();
     for (let lane = 0; lane < this.cells.length; lane++) {
       for (let cell = 0; cell < this.cells[lane].length; cell++) {
         const { slot, tile, letter } = this.cells[lane][cell];
         const gate = board.get(lane, cell);
         slot.setFillStyle(COLORS.cell).setAlpha(editable ? 1 : 0.7);
         tile.setVisible(gate !== null);
-        letter.setText(gate ?? '');
+        // A CX has no letter: drawCnot draws its circuit symbol instead.
+        letter.setText(gate === null || gate === 'CX' ? '' : gate);
         if (gate === null) continue;
         tile.setFillStyle(GATE_COLORS[gate], 0.16).setStrokeStyle(3, GATE_COLORS[gate]);
         letter.setColor(css(GATE_COLORS[gate]));
+        const cnot = board.cnot(lane, cell);
+        if (cnot?.control === lane) this.drawCnot(cell, cnot.control, cnot.target);
       }
     }
+  }
+
+  /** Circuit-diagram CNOT: a dot on the control lane, ⊕ on the target lane, joined by a wire. */
+  private drawCnot(cell: number, control: number, target: number): void {
+    const x = trackX(cell);
+    const controlY = laneY(control);
+    const targetY = laneY(target);
+    const ring = 17;
+    const color = GATE_COLORS.CX;
+    const g = this.cnots;
+    g.lineStyle(3, color).lineBetween(x, controlY, x, targetY + Math.sign(controlY - targetY) * ring);
+    g.fillStyle(color).fillCircle(x, controlY, 9);
+    g.lineStyle(3, color).strokeCircle(x, targetY, ring);
+    g.lineBetween(x - ring, targetY, x + ring, targetY).lineBetween(x, targetY - ring, x, targetY + ring);
   }
 
   /** Flash a trap when it fires. */

@@ -10,7 +10,7 @@ import type { PresetId } from '../quantum/presets.ts';
 import { GATE_ORDER, type GateId } from './gates.ts';
 import { gateStock } from './progression.ts';
 import { mulberry32, type Random } from './rng.ts';
-import { customWave, generateWave, type WaveSpec } from './waves.ts';
+import { customWave, generateWave, type PairPlan, type WaveSpec } from './waves.ts';
 
 export const waveMultiplier = (wave: number): number => 1 + MULTIPLIER_PER_WAVE * (wave - 1);
 
@@ -77,10 +77,14 @@ export class Run {
   }
 
   /** Replaces the upcoming wave with a hand-made one, played with `stock` gates. */
-  setChallenge(lanes: readonly (readonly PresetId[])[], stock: Readonly<Record<GateId, number>>): void {
+  setChallenge(
+    lanes: readonly (readonly PresetId[])[],
+    stock: Readonly<Record<GateId, number>>,
+    pairs: readonly PairPlan[] = [],
+  ): void {
     this.stockOverride = { ...stock };
     this.leaksThisWave = 0;
-    this.waveSpec = customWave(this.wave, lanes);
+    this.waveSpec = customWave(this.wave, lanes, pairs);
     this.dropOverflowingTraps();
   }
 
