@@ -2,7 +2,7 @@ import Phaser from 'phaser';
 import { TARGET_OUTCOME } from '../game/config.ts';
 import type { LiveEnemy } from '../game/waveSim.ts';
 import { ketLabel } from '../quantum/presets.ts';
-import { laneY, trackX } from './layout.ts';
+import { BASE_X, laneY, trackX } from './layout.ts';
 import { blochColor } from './stateColor.ts';
 import { COLORS, textStyle } from './theme.ts';
 
@@ -47,5 +47,39 @@ export class EnemyView extends Phaser.GameObjects.Container {
     this.shell.setFillStyle(blochColor(bloch));
     this.ket.setText(ketLabel(bloch));
     this.odds.setScale(this.enemy.state.probability(0, TARGET_OUTCOME), 1);
+  }
+
+  /** Ripple when a trap's gate acts on this enemy. */
+  pulse(color: number): void {
+    const ring = this.scene.add.circle(0, 0, RADIUS + 2).setStrokeStyle(3, color);
+    this.add(ring);
+    this.scene.tweens.add({ targets: ring, scale: 2, alpha: 0, duration: 380, onComplete: () => ring.destroy() });
+    this.scene.tweens.add({ targets: this.shell, scale: 1.2, duration: 90, yoyo: true });
+  }
+
+  /** Collapsed onto the target: destroyed. */
+  vanish(): void {
+    this.scene.tweens.add({
+      targets: this,
+      scale: 1.8,
+      alpha: 0,
+      delay: 120,
+      duration: 320,
+      ease: 'Cubic.easeOut',
+      onComplete: () => this.destroy(),
+    });
+  }
+
+  /** Collapsed onto the wrong outcome: slips through to the base. */
+  breach(): void {
+    this.scene.tweens.add({
+      targets: this,
+      x: BASE_X,
+      alpha: 0,
+      delay: 120,
+      duration: 420,
+      ease: 'Cubic.easeIn',
+      onComplete: () => this.destroy(),
+    });
   }
 }

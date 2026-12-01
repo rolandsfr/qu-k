@@ -51,14 +51,16 @@ export class BoardView {
         scene.add.text(LANE_LABEL_X, y + 9, '', textStyle(11, COLORS.accent, { fontStyle: 'bold' })).setOrigin(0, 0.5),
       );
 
-      // Spawn slot: the saucer beaming the aliens down.
+      // Spawn slot: the saucer beaming the aliens down, hovering gently.
       g.fillStyle(COLORS.lane).fillRect(portalX - CELL_SIZE / 2, top, CELL_SIZE, CELL_SIZE);
       g.lineStyle(1, COLORS.laneEdge).strokeRect(portalX - CELL_SIZE / 2, top, CELL_SIZE, CELL_SIZE);
       const ufo = scene.add.image(portalX, y, UFO_KEY);
       ufo.setScale((0.6 * (CELL_SIZE - 14)) / ufo.width);
+      scene.tweens.add({ targets: ufo, y: y - 3, duration: 1100 + lane * 140, ease: 'Sine.easeInOut', yoyo: true, repeat: -1 });
       this.portals.push(ufo);
 
-      this.detectors.push(new DetectorView(scene, DETECTOR_X, y));
+      // Staggered idle periods so the four needles don't waver in lockstep.
+      this.detectors.push(new DetectorView(scene, DETECTOR_X, y, 900 + lane * 170));
 
       const row: CellView[] = [];
       for (let cell = 0; cell < board.cells; cell++) {
@@ -107,7 +109,7 @@ export class BoardView {
     this.scene.tweens.add({ targets: tile, scale: 1.15, duration: 80, yoyo: true });
   }
 
-  /** Show a lane's detector reading out a measurement. */
+  /** Animate a lane's detector reading out a measurement. */
   measure(lane: number, outcome: Bit, destroyed: boolean): void {
     this.detectors[lane].measure(outcome, destroyed);
   }

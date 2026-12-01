@@ -17,5 +17,5 @@ export const ENEMY_SPEED = 0.9;
 export const SPAWN_INTERVAL = 1.2;
 
 export const POINTS_PER_KILL = 10;
-/** Flat points for every wave survived. */
-export const WAVE_CLEAR_POINTS = 100;
+export const CLEAN_WAVE_BONUS = 100;
+export const MULTIPLIER_PER_WAVE = 0.2;

@@ -85,6 +85,8 @@ export const HUD_HEIGHT = 56;
 /** Top of the board and forecast frames; the forecast runs down to FRAME_BOTTOM. */
 export const FRAME_TOP = 64;
 export const FRAME_BOTTOM = HEIGHT - 16;
+/** Distance from a frame's outer edge to its inner hairline. */
+export const FRAME_INSET = 10;
 
 export const BOARD_LEFT = 24;
 /** Lane number and incoming count sit in a column left of each row's spawn slot. */

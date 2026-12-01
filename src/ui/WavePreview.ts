@@ -1,24 +1,35 @@
 import type Phaser from 'phaser';
 import type { WaveForecast } from '../game/forecast.ts';
 import type { Run } from '../game/run.ts';
-import { PRESETS } from '../quantum/presets.ts';
+import { PRESETS, presetState } from '../quantum/presets.ts';
 import { Button } from './Button.ts';
 import { FRAME_TOP, HEIGHT, PANEL_WIDTH, PANEL_X } from './layout.ts';
+import { blochColor } from './stateColor.ts';
 import { COLORS, textStyle } from './theme.ts';
 
 const PADDING = 18;
 const INNER_WIDTH = PANEL_WIDTH - 2 * PADDING;
 const START_Y = HEIGHT - 58;
 const START_HEIGHT = 48;
-const TEXT_TOP = FRAME_TOP + 2 * PADDING;
-const TEXT_HEIGHT = START_Y - START_HEIGHT / 2 - PADDING - TEXT_TOP;
-const FONT_SIZE = 14;
-const LINE_HEIGHT = 1.4;
+const TABLE_TOP = FRAME_TOP + 2 * PADDING;
+/** Rows shrink from their natural height when a late wave has many states, so the table always clears the button. */
+const TABLE_HEIGHT = START_Y - START_HEIGHT / 2 - PADDING - TABLE_TOP;
+const ROW_HEIGHT = 42;
+const INDENT = 20;
 
-interface Line {
-  readonly text: string;
-  /** Kill chance shown after the text, coloured by how sure the kill is. */
-  readonly killChance?: number;
+/** Opacity of the hairline above a row: strong between groups, faint inside a lane. */
+const RULE_STRONG = 0.7;
+const RULE_FAINT = 0.25;
+
+interface Row {
+  readonly left: string;
+  readonly right?: string;
+  readonly leftColor: number;
+  readonly rightColor?: number;
+  readonly size: number;
+  readonly bold?: boolean;
+  readonly indent?: boolean;
+  readonly rule: number;
 }
 
 /** Right-hand panel contents: what the next wave sends down each lane and how the current circuit fares. */
@@ -30,7 +41,7 @@ export class WavePreview {
   constructor(scene: Phaser.Scene, onStart: () => void) {
     this.scene = scene;
     // The frame itself is drawn by the scene; this fills its inside.
-    this.content = scene.add.container(PANEL_X + PADDING, TEXT_TOP);
+    this.content = scene.add.container(PANEL_X + PADDING, TABLE_TOP);
     this.start = new Button(scene, PANEL_X + PANEL_WIDTH / 2, START_Y, 'START WAVE  ▶', onStart, {
       width: INNER_WIDTH,
       height: START_HEIGHT,
@@ -38,33 +49,70 @@ export class WavePreview {
   }
 
   refresh(run: Run, forecast: WaveForecast, editable: boolean): void {
-    const lines: Line[] = [{ text: `Wave ${run.wave}${run.waveSpec.custom ? ' (custom)' : ''}` }, { text: '' }];
+    const rows: Row[] = [{ left: `WAVE ${run.wave}${run.waveSpec.custom ? ' (CUSTOM)' : ''}`, leftColor: COLORS.text, size: 24, bold: true, rule: 0 }];
     for (const lane of forecast.lanes) {
-      lines.push({ text: `Lane ${lane.lane + 1}: ${lane.expectedLeaks.toFixed(1)} leaks` });
+      rows.push({
+        left: `LANE ${lane.lane + 1}`,
+        right: `${lane.expectedLeaks.toFixed(1)} leaks`,
+        leftColor: COLORS.text,
+        rightColor: leakColor(lane.expectedLeaks),
+        size: 17,
+        rule: RULE_STRONG,
+      });
       for (const { preset, count, killChance } of lane.states) {
-        lines.push({ text: `${PRESETS[preset].ket} x ${count} - `, killChance });
+        rows.push({
+          left: `${PRESETS[preset].ket} × ${count}`,
+          right: percent(killChance),
+          leftColor: blochColor(presetState(preset).bloch(0)),
+          rightColor: chanceColor(killChance),
+          size: 16,
+          indent: true,
+          rule: RULE_FAINT,
+        });
       }
     }
-    lines.push({ text: '' }, { text: `Expected leaks: ${forecast.expectedLeaks.toFixed(1)} / ${forecast.enemyCount}` });
 
-    this.draw(lines);
+    rows.push({
+      left: 'EXPECTED LEAKS',
+      right: `${forecast.expectedLeaks.toFixed(1)} / ${forecast.enemyCount}`,
+      leftColor: COLORS.text,
+      rightColor: leakColor(forecast.expectedLeaks),
+      size: 17,
+      bold: true,
+      rule: RULE_STRONG,
+    });
+
+    this.draw(rows);
     this.start.setEnabled(editable);
   }
 
-  private draw(lines: readonly Line[]): void {
+  private draw(rows: readonly Row[]): void {
     this.content.removeAll(true);
-    // Late waves list many states, so the text shrinks to stay clear of the button.
-    const size = Math.min(FONT_SIZE, Math.floor(TEXT_HEIGHT / lines.length / LINE_HEIGHT));
-    lines.forEach((line, i) => {
-      const y = i * size * LINE_HEIGHT;
-      const label = this.scene.add.text(0, y, line.text, textStyle(size));
-      this.content.add(label);
-      if (line.killChance !== undefined) {
-        const chance = `${Math.round(line.killChance * 100)}% kill`;
-        this.content.add(this.scene.add.text(label.width, y, chance, textStyle(size, chanceColor(line.killChance))));
+    const height = Math.min(ROW_HEIGHT, TABLE_HEIGHT / rows.length);
+    const rules = this.scene.add.graphics();
+    this.content.add(rules);
+
+    rows.forEach((row, i) => {
+      const top = i * height;
+      const y = top + height / 2;
+      if (i > 0) rules.lineStyle(1, COLORS.hairline, row.rule).lineBetween(0, top, INNER_WIDTH, top);
+
+      // Text shrinks with the row so squeezed rows never overlap.
+      const size = Math.min(row.size, Math.floor(height * 0.7));
+      const style = textStyle(size, row.leftColor, { fontStyle: row.bold ? 'bold' : 'normal' });
+      this.content.add(this.scene.add.text(row.indent ? INDENT : 0, y, row.left, style).setOrigin(0, 0.5));
+      if (row.right !== undefined) {
+        const rightStyle = textStyle(size, row.rightColor, { fontStyle: row.bold ? 'bold' : 'normal' });
+        this.content.add(this.scene.add.text(INNER_WIDTH, y, row.right, rightStyle).setOrigin(1, 0.5));
       }
     });
+
+    // Close the table under the last row.
+    const bottom = rows.length * height;
+    rules.lineStyle(1, COLORS.hairline, RULE_STRONG).lineBetween(0, bottom, INNER_WIDTH, bottom);
   }
 }
 
+const percent = (p: number): string => `${Math.round(p * 100)}%`;
+const leakColor = (leaks: number): number => (leaks < 0.05 ? COLORS.good : COLORS.danger);
 const chanceColor = (p: number): number => (p > 0.995 ? COLORS.good : p < 0.005 ? COLORS.danger : COLORS.warn);

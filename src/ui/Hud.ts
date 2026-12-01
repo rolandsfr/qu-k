@@ -31,7 +31,7 @@ export class Hud {
   refresh(run: Run, best: number): void {
     this.healthFill.setScale(run.health / START_HEALTH, 1);
     this.health.setText(`♥ ${run.health}`);
-    this.wave.setText(`WAVE ${run.wave}`);
+    this.wave.setText(`WAVE ${run.wave}  ×${run.multiplier.toFixed(1)}`);
     this.score.setText(`SCORE ${run.score}`);
     this.best.setText(`BEST ${Math.max(best, run.score)}`);
   }

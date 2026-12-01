@@ -10,17 +10,21 @@ import { BoardView, preloadBoard } from '../ui/BoardView.ts';
 import { DebugPanel, debugEnabled } from '../ui/DebugPanel.ts';
 import { banner, drawBackdrop, floatText, preloadBackdrop } from '../ui/effects.ts';
 import { EnemyView } from '../ui/EnemyView.ts';
-import { drawFrame, drawTitle } from '../ui/frame.ts';
+import { drawFrame } from '../ui/frame.ts';
 import { GatePalette } from '../ui/GatePalette.ts';
 import { Hud } from '../ui/Hud.ts';
 import {
+  BASE_X,
   BOARD_BOTTOM,
   BOARD_LEFT,
   BOARD_RIGHT,
+  DETECTOR_X,
   fitCamera,
   FRAME_BOTTOM,
   FRAME_TOP,
+  GATES_HEIGHT,
   GATES_TOP,
+  GATES_WIDTH,
   LANE_HEIGHT,
   LANE_TOP,
   laneY,
@@ -28,7 +32,7 @@ import {
   PANEL_X,
   trackX,
 } from '../ui/layout.ts';
-import { COLORS } from '../ui/theme.ts';
+import { COLORS, GATE_COLORS } from '../ui/theme.ts';
 import { WavePreview } from '../ui/WavePreview.ts';
 import { SceneKeys, type GameOverData } from './keys.ts';
 
@@ -73,7 +77,7 @@ export class GameScene extends Phaser.Scene {
 
     drawBackdrop(this, 0.6);
     drawFrame(this, BOARD_LEFT, FRAME_TOP, BOARD_RIGHT - BOARD_LEFT, BOARD_BOTTOM - FRAME_TOP, 'PERIMETER');
-    drawTitle(this, BOARD_LEFT, GATES_TOP, 'GATES');
+    drawFrame(this, BOARD_LEFT, GATES_TOP, GATES_WIDTH, GATES_HEIGHT, 'GATES');
     drawFrame(this, PANEL_X, FRAME_TOP, PANEL_WIDTH, FRAME_BOTTOM - FRAME_TOP, 'FORECAST');
     this.boardView = new BoardView(this, this.run.board, (lane, cell, secondary) => this.onCell(lane, cell, secondary));
     this.palette = new GatePalette(this, (gate) => this.select(gate));
@@ -155,16 +159,26 @@ export class GameScene extends Phaser.Scene {
       case 'gate': {
         const view = this.enemyViews.get(enemy.id);
         view?.refresh();
+        view?.pulse(GATE_COLORS[event.gate]);
         this.boardView.pulseTrap(enemy.spec.lane, event.cell);
         break;
       }
 
       case 'measure': {
-        this.enemyViews.get(enemy.id)?.destroy();
+        const view = this.enemyViews.get(enemy.id);
         this.enemyViews.delete(enemy.id);
+        view?.refresh();
         this.boardView.measure(enemy.spec.lane, event.outcome, event.destroyed);
-        if (event.destroyed) this.run.recordKill();
-        else this.run.recordLeak();
+        const y = laneY(enemy.spec.lane) - 36;
+        if (event.destroyed) {
+          floatText(this, DETECTOR_X, y, `+${this.run.recordKill()}`, COLORS.good);
+          view?.vanish();
+        } else {
+          this.run.recordLeak();
+          floatText(this, BASE_X, y, '−1 ♥', COLORS.danger);
+          this.cameras.main.shake(140, 0.006);
+          view?.breach();
+        }
         this.saveScore();
         this.hud.refresh(this.run, this.bestScore);
         if (this.run.isOver) this.endRun();
@@ -178,9 +192,10 @@ export class GameScene extends Phaser.Scene {
     this.sim = null;
     this.time.delayedCall(600, () => {
       const cleared = this.run.wave;
-      const points = this.run.completeWave();
+      const bonus = this.run.completeWave();
       this.saveScore();
-      banner(this, BOARD_CENTER_X, BOARD_CENTER_Y, `WAVE ${cleared} SURVIVED  +${points}`, COLORS.text);
+      const message = bonus > 0 ? `CLEAN WAVE  +${bonus}` : `WAVE ${cleared} SURVIVED`;
+      banner(this, BOARD_CENTER_X, BOARD_CENTER_Y, message, bonus > 0 ? COLORS.good : COLORS.text);
       this.phase = 'build';
       this.refresh();
     });

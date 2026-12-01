@@ -32,14 +32,15 @@ export class GatePalette {
     for (const [gate, { frame, letter, count }] of this.buttons) {
       const color = GATE_COLORS[gate];
       if (stock[gate] === 0) {
-        frame.setFillStyle(COLORS.panel).setAlpha(0.5).disableInteractive();
+        frame.setFillStyle(COLORS.panel).setStrokeStyle(1, COLORS.panelEdge).setAlpha(0.5).disableInteractive();
         letter.setColor(css(COLORS.textDim)).setAlpha(0.4);
         count.setText('');
         continue;
       }
       const isSelected = gate === selected;
       frame
-        .setFillStyle(color, isSelected ? 0.35 : 0.08)
+        .setFillStyle(color, isSelected ? 0.28 : 0.08)
+        .setStrokeStyle(isSelected ? 4 : 2, color)
         .setAlpha(editable ? 1 : 0.5)
         .setInteractive();
       letter.setColor(css(color)).setAlpha(editable ? 1 : 0.5);

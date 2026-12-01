@@ -1,5 +1,9 @@
 # Qu-k (Quantum Kick)
 
+Lane-based puzzle / tower defense where every alien is a qubit. Place gate traps along
+each lane during the build phase; at the end of the lane a detector measures each alien,
+destroying it if it collapses to |0⟩. See [proposal.MD](proposal.MD) for the full design.
+
 ## Running the game locally
 
 ### What you need installed
@@ -71,5 +75,17 @@ npm run preview    # serve the production build locally (run after npm run build
 `?seed=123` replays the same run; `?wave=8` (dev server only)
 starts at a later wave; `?debug` adds a DEBUG button (bottom left) that opens a list of
 showcase waves for presentations (basis states, interference, phase and gate order, S, T,
-a mixed lane, a full wave), each with its solution. They live in `src/game/showcase.ts`.
+a mixed lane, a full wave), each with its solution, plus a SPEED button (1×/2×/4×) for the wave simulation.
+They live in `src/game/showcase.ts`.
 
+## Layout
+
+| Path | What lives there |
+| --- | --- |
+| `src/quantum/` | State-vector simulator (n qubits, single-qubit gates, CNOT, measurement, Bloch vectors). No Phaser. |
+| `src/game/` | Game rules: board, gate stock and unlocks, wave generation, forecast, wave simulation, run state. No Phaser. |
+| `src/ui/` | Phaser views: board, enemies, palette, HUD, wave preview, theme and layout. |
+| `src/scenes/` | Menu, Game and GameOver scenes that wire rules to views. |
+
+Lanes read left to right like circuit wires, so the order of traps on screen is the order
+the gates are applied.

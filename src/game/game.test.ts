@@ -136,6 +136,13 @@ describe('Run debug controls', () => {
     expect(run.stock).toEqual(gateStock(6));
     expect(run.waveSpec.custom).toBeUndefined();
   });
+
+  it('forgets leaks from an abandoned wave when a challenge is loaded', () => {
+    const run = new Run(42, 5);
+    run.recordLeak();
+    run.setChallenge([['zero']], { X: 0, H: 0, Z: 0, S: 0, T: 0 });
+    expect(run.completeWave()).toBeGreaterThan(0);
+  });
 });
 
 describe('Showcase waves', () => {
